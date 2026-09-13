@@ -20,6 +20,14 @@
     ~/.ideavimrc: jetbrains/.ideavimrc
     ~/.hushlogin: hushlogin
     ~/.local/bin/git-rmi: scripts/git-rmi.sh
+    ~/.cursor/hooks.json:
+      path: cursor/hooks.json
+      force: true
+      relink: true
+    ~/.cursor/hooks:
+      path: cursor/hooks
+      force: true
+      relink: true
 
 - create:
   - ~/Developer

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.sketchybar-toggle.agent</string>
+
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/sketchybar-toggle</string>
+		<string>--trigger-zone</string>
+		<string>4</string>
+		<string>--menu-bar-height</string>
+		<string>50</string>
+		<string>--debounce</string>
+		<string>150</string>
+	</array>
+
+	<key>RunAtLoad</key>
+	<true/>
+
+	<key>KeepAlive</key>
+	<true/>
+
+	<key>ThrottleInterval</key>
+	<integer>2</integer>
+
+	<key>WorkingDirectory</key>
+	<string>/tmp</string>
+
+	<key>StandardOutPath</key>
+	<string>/tmp/sketchybar-toggle.log</string>
+
+	<key>StandardErrorPath</key>
+	<string>/tmp/sketchybar-toggle.log</string>
+</dict>
+</plist>

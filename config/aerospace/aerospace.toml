@@ -1,0 +1,239 @@
+# i3-like bindings with vim hjkl.
+# Official i3 sample uses jkl; and alt-h for split; h is focus here.
+# https://nikitabobko.github.io/AeroSpace/goodies#i3-like-config
+# Unused Option+letter is swallowed so macOS does not type å/ç/ø/etc.
+
+config-version = 2
+
+start-at-login = true
+
+# JankyBorders: https://nikitabobko.github.io/AeroSpace/goodies#show-window-borders
+# Do not `brew services start borders` — that plist runs a bare `borders` with
+# KeepAlive and fights this process for the border.
+after-startup-command = [
+    'exec-and-forget /opt/homebrew/bin/borders active_color=0xffe1e3e4 inactive_color=0xff494d64 width=3.0 style=round hidpi=on',
+    'exec-and-forget /opt/homebrew/bin/sketchybar',
+]
+
+# Notify Sketchybar about workspace change
+# https://nikitabobko.github.io/AeroSpace/goodies#show-aerospace-workspaces-in-sketchybar
+exec-on-workspace-change = ['/bin/bash', '-c',
+    '/opt/homebrew/bin/sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE'
+]
+
+# Icons on workspace pills also change when a window opens or focus moves.
+# Fullscreen indicator: yellow JankyBorders + SketchyBar workspace chip.
+# alt-f must call the script too — fullscreen does not change focus.
+on-focus-changed = [
+    'exec-and-forget /opt/homebrew/bin/sketchybar --trigger aerospace_focus_change',
+    'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/fullscreen-indicator.sh',
+]
+
+# i3 has phantom workspaces. Empty = only workspaces that have windows exist.
+persistent-workspaces = []
+
+# i3-like sample turns these off. Keep them: they prevent nonsense trees.
+# split is a no-op while flatten is on; use service-mode join-with instead.
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = true
+
+default-root-container-layout = 'tiles'
+default-root-container-orientation = 'auto'
+accordion-padding = 45
+
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
+
+focus-follows-mouse.enabled = false
+
+automatically-unhide-macos-hidden-apps = true
+
+# Force tiling even when AeroSpace heuristics treat a window as a dialog.
+# https://nikitabobko.github.io/AeroSpace/guide#floating-windows
+# Workspace map (1-5 main, 6-10 secondary). Rules apply to NEW windows only.
+#   1 terminal   Ghostty, Kitty
+#   2 browser    Arc
+#   3 editor     Cursor, LM Studio, Gemini
+#   4 work       Slack, Zoom
+#   5 chat       WhatsApp, Messages, Signal
+#   6 media      Spotify
+#   7 admin      Mail, Calendar, Reminders
+#   8 notes      Notes, Obsidian
+#   9 secrets    1Password
+#  10 make       Affinity, Bambu Studio, Fuji RAW, Bazecor
+on-window-detected = [
+    # Little Arc shares Arc's bundle ID. Float it and skip the tiling catch-all
+    # plus workspace 2. Main Arc still tiles and moves to 2 via arc-window.sh.
+    { if = 'test %{app-bundle-id} = company.thebrowser.Browser', run = ['layout floating', 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/arc-window.sh'] },
+    { check-further-callbacks = true, run = 'layout tiling' },
+    { if = 'test %{app-bundle-id} = com.mitchellh.ghostty || test %{app-bundle-id} = net.kovidgoyal.kitty', run = 'move-node-to-workspace 1' },
+    { if = 'test %{app-bundle-id} = com.todesktop.230313mzl4w4u92 || test %{app-bundle-id} = ai.elementlabs.lmstudio || test %{app-bundle-id} = com.google.GeminiMacOS', run = 'move-node-to-workspace 3' },
+    { if = 'test %{app-bundle-id} = com.tinyspeck.slackmacgap || test %{app-bundle-id} = us.zoom.xos', run = 'move-node-to-workspace 4' },
+    { if = 'test %{app-bundle-id} = net.whatsapp.WhatsApp || test %{app-bundle-id} = com.apple.MobileSMS || test %{app-bundle-id} = org.whispersystems.signal-desktop', run = 'move-node-to-workspace 5' },
+    { if = 'test %{app-bundle-id} = com.spotify.client', run = 'move-node-to-workspace 6' },
+    { if = 'test %{app-bundle-id} = com.apple.mail || test %{app-bundle-id} = com.apple.iCal || test %{app-bundle-id} = com.apple.reminders', run = 'move-node-to-workspace 7' },
+    { if = 'test %{app-bundle-id} = com.apple.Notes || test %{app-bundle-id} = md.obsidian', run = 'move-node-to-workspace 8' },
+    { if = 'test %{app-bundle-id} = com.1password.1password', run = 'move-node-to-workspace 9' },
+    { if = 'test %{app-bundle-id} = com.canva.affinity || test %{app-bundle-id} = com.bambulab.bambu-studio || test %{app-bundle-id} = com.fujifilm.denji.X-RAW-STUDIO || test %{app-bundle-id} = com.dygmalab.bazecor', run = 'move-node-to-workspace 10' },
+]
+
+[key-mapping]
+preset = 'qwerty'
+
+[gaps]
+inner.horizontal = 5
+inner.vertical = 5
+outer.left = 5
+outer.bottom = 5
+# Built-in still reserves the notch (~32) with the menu bar set to Always.
+# SketchyBar is 40, so only the 8px overflow + the same 5px as the other
+# edges. Externals have no reserved strip, so they need the full 40.
+# https://nikitabobko.github.io/AeroSpace/guide#gaps
+outer.top = [{ monitor."built-in" = 11 }, 40]
+outer.right = 5
+
+[mode.main.binding]
+    # https://nikitabobko.github.io/AeroSpace/goodies#disable-hide-app
+    cmd-h = []
+    cmd-alt-h = []
+
+    # https://nikitabobko.github.io/AeroSpace/goodies#open-a-new-window-with-applescript
+    alt-enter = '''exec-and-forget osascript -e '
+tell application "Ghostty"
+    new window
+end tell'
+'''
+
+    # i3 wraps focus. hjkl instead of i3's jkl;
+    alt-h = 'focus --boundaries-action wrap-around-the-workspace left'
+    alt-j = 'focus --boundaries-action wrap-around-the-workspace down'
+    alt-k = 'focus --boundaries-action wrap-around-the-workspace up'
+    alt-l = 'focus --boundaries-action wrap-around-the-workspace right'
+
+    alt-shift-h = 'move left'
+    alt-shift-j = 'move down'
+    alt-shift-k = 'move up'
+    alt-shift-l = 'move right'
+
+    alt-f = ['fullscreen', 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/fullscreen-indicator.sh']
+
+    alt-s = 'layout v_accordion'
+    alt-w = 'layout h_accordion'
+    alt-e = 'layout tiles horizontal vertical'
+    alt-slash = 'layout tiles horizontal vertical'
+    alt-comma = 'layout accordion horizontal vertical'
+
+    alt-shift-space = 'layout floating tiling'
+
+    alt-minus = 'resize smart -50'
+    alt-equal = 'resize smart +50'
+
+    alt-1 = 'workspace 1'
+    alt-2 = 'workspace 2'
+    alt-3 = 'workspace 3'
+    alt-4 = 'workspace 4'
+    alt-5 = 'workspace 5'
+    alt-6 = 'workspace 6'
+    alt-7 = 'workspace 7'
+    alt-8 = 'workspace 8'
+    alt-9 = 'workspace 9'
+    alt-0 = 'workspace 10'
+
+    alt-shift-1 = 'move-node-to-workspace 1'
+    alt-shift-2 = 'move-node-to-workspace 2'
+    alt-shift-3 = 'move-node-to-workspace 3'
+    alt-shift-4 = 'move-node-to-workspace 4'
+    alt-shift-5 = 'move-node-to-workspace 5'
+    alt-shift-6 = 'move-node-to-workspace 6'
+    alt-shift-7 = 'move-node-to-workspace 7'
+    alt-shift-8 = 'move-node-to-workspace 8'
+    alt-shift-9 = 'move-node-to-workspace 9'
+    alt-shift-0 = 'move-node-to-workspace 10'
+
+    alt-u = 'workspace prev'
+    alt-i = 'workspace next'
+    alt-shift-u = 'move-node-to-workspace prev'
+    alt-shift-i = 'move-node-to-workspace next'
+
+    alt-p = 'focus-monitor prev --wrap-around'
+    alt-n = 'focus-monitor next --wrap-around'
+    alt-shift-p = 'move-workspace-to-monitor --wrap-around prev'
+    alt-shift-n = 'move-workspace-to-monitor --wrap-around next'
+
+    alt-tab = 'workspace-back-and-forth'
+    alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
+
+    alt-shift-c = 'reload-config'
+    alt-r = 'mode resize'
+    alt-shift-semicolon = 'mode service'
+
+    # Swallow leftover Option+letter so the character layer is dead.
+    # Do not bind alt-space: darwin/keyboard.sh uses Opt+Space for input source.
+    alt-a = []
+    alt-b = []
+    alt-c = []
+    alt-d = []
+    alt-g = []
+    alt-m = []
+    alt-o = []
+    alt-q = []
+    alt-t = []
+    alt-v = []
+    alt-x = []
+    alt-y = []
+    alt-z = []
+    alt-quote = []
+    alt-backslash = []
+    alt-leftSquareBracket = []
+    alt-rightSquareBracket = []
+    alt-period = []
+    alt-backtick = []
+    alt-semicolon = []
+
+    alt-shift-a = []
+    alt-shift-b = []
+    alt-shift-d = []
+    alt-shift-e = []
+    alt-shift-f = []
+    alt-shift-g = []
+    alt-shift-m = []
+    alt-shift-o = []
+    alt-shift-q = []
+    alt-shift-s = []
+    alt-shift-t = []
+    alt-shift-v = []
+    alt-shift-w = []
+    alt-shift-x = []
+    alt-shift-y = []
+    alt-shift-z = []
+
+[mode.resize.binding]
+    h = 'resize width -50'
+    j = 'resize height +50'
+    k = 'resize height -50'
+    l = 'resize width +50'
+    minus = 'resize smart -50'
+    equal = 'resize smart +50'
+    enter = 'mode main'
+    esc = 'mode main'
+
+[mode.service.binding]
+    esc = ['reload-config', 'mode main']
+    r = ['flatten-workspace-tree', 'mode main']
+    f = ['layout floating tiling', 'mode main']
+    backspace = ['close-all-windows-but-current', 'mode main']
+    h = ['join-with left', 'mode main']
+    j = ['join-with down', 'mode main']
+    k = ['join-with up', 'mode main']
+    l = ['join-with right', 'mode main']
+
+[workspace-to-monitor-force-assignment]
+    1 = 'main'
+    2 = 'main'
+    3 = 'main'
+    4 = 'main'
+    5 = 'main'
+    6 = ['secondary', 'main']
+    7 = ['secondary', 'main']
+    8 = ['secondary', 'main']
+    9 = ['secondary', 'main']
+    10 = ['secondary', 'main']

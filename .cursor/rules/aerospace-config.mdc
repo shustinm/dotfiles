@@ -1,0 +1,14 @@
+---
+description: Load the AeroSpace config skill when editing AeroSpace-related files
+globs: "**/aerospace.toml,**/.aerospace.toml,**/aerospace.sh,**/aerospace/**"
+alwaysApply: false
+---
+
+# AeroSpace Config Editing
+
+Before suggesting any edits to AeroSpace-related files, you MUST:
+
+1. Read and follow `.cursor/skills/aerospace-config/SKILL.md`
+2. Fetch current AeroSpace docs for the specific feature being changed (do not rely on remembered syntax)
+
+Preserve existing settings. Validate TOML. After edits, tell the user to run `aerospace reload-config`.

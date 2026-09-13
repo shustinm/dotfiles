@@ -18,13 +18,19 @@
 # defaults write com.apple.dock expose-group-apps -bool true && killall Dock
 # echo "Enbaled group windows by application in expose (System Settings → Desktop & Dock → Group windows by application)"
 
-# macOS works better and more stable if you disable Displays have separate Spaces. (It’s enabled by default)
-# If you don’t care about macOS native fullscreen in multi monitor setup (which is itself clunky anyway, since it creates a separate Space instance)
-# I recommend disabling Displays have separate Spaces.
-#
+# SketchyBar requires "Displays have separate Spaces" ON (macOS default).
+# That is spans-displays = false. Do not set true: AeroSpace docs prefer
+# spanning for WM stability, but it breaks SketchyBar.
+# https://felixkratz.github.io/SketchyBar/setup
 # https://nikitabobko.github.io/AeroSpace/guide#a-note-on-displays-have-separate-spaces
-# defaults write com.apple.spaces spans-displays -bool true && killall SystemUIServer
-# echo "Disabled separate display spaces (System Settings → Desktop & Dock → Displays have separate Spaces)"
+defaults write com.apple.spaces spans-displays -bool false
+echo "Kept Displays have separate Spaces on (SketchyBar)"
+
+# "Always" is both keys. _HIHideMenuBar alone is not enough on Tahoe.
+# https://www.alansiu.net/2025/06/30/managing-hiding-the-menu-bar-in-macos/
+defaults write NSGlobalDomain _HIHideMenuBar -bool true
+defaults write NSGlobalDomain AppleMenuBarVisibleInFullscreen -bool false
+echo "Hid the macOS menu bar (SketchyBar)"
 
 
 # ===============================
