@@ -73,7 +73,10 @@ check_and_install() {
     else
         echo -e "${RED}${CROSS}${RESET} $software_name is ${RED}not${RESET} installed."
         echo "Installing $software_name..."
-        eval "$install_command"
+        # Detach stdin: if this script is piped (e.g. `curl ... | bash`), any
+        # command that reads stdin would swallow the rest of the script and
+        # silently end it mid-run.
+        eval "$install_command" </dev/null
         if is_installed "$software_name" "$check_command"; then
             echo -e "${GREEN}${CHECKMARK} $software_name installed successfully.${RESET}"
         else

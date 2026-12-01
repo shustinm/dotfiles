@@ -8,8 +8,10 @@ To be cool like me, run the installation script below.
 > [!NOTE]
 > This script will never over-write a file without backing it up first
 ```bash
-curl -fsSL https://raw.githubusercontent.com/shustinm/dotfiles/main/config/zsh/install.sh | bash
+bash <(curl -fsSL https://raw.githubusercontent.com/shustinm/dotfiles/main/config/zsh/install.sh)
 ```
+
+Using `bash <(...)` instead of `curl ... | bash` keeps the script off stdin, so interactive prompts (e.g. the Homebrew installer) read the terminal instead of swallowing the rest of the script.
 
 ## Explanations
 After running the script, create a new terminal window (if you elected to install ghostty - open it), the shell plugins should take a short while to install.
