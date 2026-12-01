@@ -68,7 +68,7 @@ end
 -- Markers linger when stop/sessionEnd is missed; drop idle ones (15m) and refresh label.
 local function sync_status()
   sbar.exec(
-    [[sh -c 'dir="$HOME/.cache/cursor-agent-status"; find "$dir" -type f -mmin +15 -delete 2>/dev/null; n=$(ls -1 "$dir" 2>/dev/null | wc -l); n=${n// /}; if [ "${n:-0}" -gt 0 ]; then echo "running $n"; else echo "ready 0"; fi']],
+    [[sh -c 'dir="$HOME/.cache/cursor-agent-status"; find "$dir" -maxdepth 1 -type f ! -name ".*" -mmin +15 -delete 2>/dev/null; n=$(find "$dir" -maxdepth 1 -type f ! -name ".*" 2>/dev/null | wc -l); n=${n// /}; now=$(date +%s); if [ -f "$dir/.hold" ] && [ "$now" -lt "$(tr -d " \n" < "$dir/.hold")" ]; then echo "running 1"; elif [ "${n:-0}" -gt 0 ]; then echo "running $n"; else rm -f "$dir/.hold"; echo "ready 0"; fi']],
     function(out)
       local status, count = out:match("(%S+)%s+(%d+)")
       apply(status, count)

@@ -19,6 +19,16 @@ defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 60 \
   </dict>'
 echo "Changed input source shortcut to Opt+Space"
 
+# Disable "Switch to Desktop 1..5" (keys 118..122, Ctrl+1..5) so Ctrl+number
+# reaches apps (e.g. Arc spaces). macOS re-enables 118 by itself, so this is
+# re-applied here instead of as a one-off. Seeding 119..122 disabled covers
+# desktops macOS has not created yet.
+for id in 118 119 120 121 122; do
+  defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add $id \
+    '<dict><key>enabled</key><false/></dict>'
+done
+echo "Disabled Switch to Desktop 1-5 (Ctrl+1-5)"
+
 # Key repeat rate: 2 = fastest in System Settings (1 = even faster, beyond the UI slider)
 defaults write -g KeyRepeat -int 2
 # Delay until repeat: 15 = shortest in System Settings (10 = even shorter, beyond the UI slider)

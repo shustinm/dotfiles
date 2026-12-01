@@ -17,16 +17,23 @@ after-startup-command = [
 
 # Notify Sketchybar about workspace change
 # https://nikitabobko.github.io/AeroSpace/goodies#show-aerospace-workspaces-in-sketchybar
+# reap-ghosts.sh: #1615 ghost/phantom watchdog. fullscreen-indicator already
+# pokes list-windows on focus; do not add a second bare list-windows --all.
 exec-on-workspace-change = ['/bin/bash', '-c',
-    '/opt/homebrew/bin/sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE'
+    '/opt/homebrew/bin/sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE; /Users/michael.shustin/dotfiles/config/aerospace/reap-ghosts.sh >/dev/null 2>&1 &'
 ]
 
 # Icons on workspace pills also change when a window opens or focus moves.
 # Fullscreen indicator: yellow JankyBorders + SketchyBar workspace chip.
-# alt-f must call the script too — fullscreen does not change focus.
+# alt-f must call the scripts too — fullscreen does not change focus.
+# raise-fullscreen.sh: fake fullscreen is frames only; raise if buried.
+# https://github.com/nikitabobko/AeroSpace/issues/1615
+# https://github.com/nikitabobko/AeroSpace/issues/1424
 on-focus-changed = [
     'exec-and-forget /opt/homebrew/bin/sketchybar --trigger aerospace_focus_change',
     'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/fullscreen-indicator.sh',
+    'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/reap-ghosts.sh >/dev/null 2>&1 &',
+    'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/raise-fullscreen.sh >/dev/null 2>&1 &',
 ]
 
 # i3 has phantom workspaces. Empty = only workspaces that have windows exist.
@@ -47,33 +54,55 @@ focus-follows-mouse.enabled = false
 
 automatically-unhide-macos-hidden-apps = true
 
-# Force tiling even when AeroSpace heuristics treat a window as a dialog.
-# https://nikitabobko.github.io/AeroSpace/guide#floating-windows
+# No tiling catch-all: AeroSpace's dialog heuristic floats dialog-like windows
+# (no fullscreen button, non-standard subrole: System Settings, About This Mac,
+# Calculator, copy progress). Force-float rules below are for apps it misses.
+# https://nikitabobko.github.io/AeroSpace/guide#dialog-heuristics
 # Workspace map (1-5 main, 6-10 secondary). Rules apply to NEW windows only.
-#   1 terminal   Ghostty, Kitty
+#   1 terminal   Ghostty, Kitty, Rex Beta
 #   2 browser    Arc
 #   3 editor     Cursor, LM Studio, Gemini
 #   4 work       Slack, Zoom
-#   5 chat       WhatsApp, Messages, Signal
+#   5 chat       WhatsApp, Messages, Signal, Discord
 #   6 media      Spotify
 #   7 admin      Mail, Calendar, Reminders
 #   8 notes      Notes, Obsidian
-#   9 secrets    1Password
+#   9            (free)
 #  10 make       Affinity, Bambu Studio, Fuji RAW, Bazecor
 on-window-detected = [
-    # Little Arc shares Arc's bundle ID. Float it and skip the tiling catch-all
-    # plus workspace 2. Main Arc still tiles and moves to 2 via arc-window.sh.
+    # Little Arc shares Arc's bundle ID. Float it and skip workspace 2.
+    # Main Arc still tiles and moves to 2 via arc-window.sh.
     { if = 'test %{app-bundle-id} = company.thebrowser.Browser', run = ['layout floating', 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/arc-window.sh'] },
-    { check-further-callbacks = true, run = 'layout tiling' },
-    { if = 'test %{app-bundle-id} = com.mitchellh.ghostty || test %{app-bundle-id} = net.kovidgoyal.kitty', run = 'move-node-to-workspace 1' },
-    { if = 'test %{app-bundle-id} = com.todesktop.230313mzl4w4u92 || test %{app-bundle-id} = ai.elementlabs.lmstudio || test %{app-bundle-id} = com.google.GeminiMacOS', run = 'move-node-to-workspace 3' },
+    # Native tabs are extra AXWindows (#68). Float so cmd+t never takes a
+    # slot. First window starts floating; alt-shift-semicolon then f once.
+    # alt-enter tiles.
+    # https://ghostty.org/docs/help/macos-tiling-wms
+    { if = 'test %{app-bundle-id} = com.mitchellh.ghostty', run = ['layout floating', 'move-node-to-workspace 1'] },
+    # Affinity spawns many small tool/panel windows. Float so they keep
+    # native sizes; still park on workspace 10.
+    { if = 'test %{app-bundle-id} = com.canva.affinity', run = ['layout floating', 'move-node-to-workspace 10'] },
+    # Gemini is a resident assistant (Cmd+W hides, launcher keeps it alive).
+    # Float; still park on workspace 3.
+    # { if = 'test %{app-bundle-id} = com.google.GeminiMacOS', run = ['layout floating', 'move-node-to-workspace 3'] },
+    # Prism Launcher — float panels/dialogs; keep native sizes.
+    { if = 'test %{app-bundle-id} = org.prismlauncher.PrismLauncher', run = 'layout floating' },
+    # Minecraft (Prism → bare java process, no bundle ID) — float; keep native sizes.
+    { if = 'test %{app-name} = java', run = 'layout floating' },
+    # 1Password — float all windows in place (Quick Access must not leave the
+    # calling workspace; no workspace assignment).
+    { if = 'test %{app-bundle-id} = com.1password.1password', run = 'layout floating' },
+    # Discord Cmd+W hides the app instead of closing (#77). AeroSpace then
+    # unhides it (automatically-unhide-macos-hidden-apps). Float so a
+    # minimize doesn't leave a tiling slot; park on chat.
+    { if = 'test %{app-bundle-id} = com.hnc.Discord', run = ['layout floating', 'move-node-to-workspace 5'] },
+    { if = 'test %{app-bundle-id} = net.kovidgoyal.kitty || test %{app-bundle-id} = com.superlogical.rex', run = 'move-node-to-workspace 1' },
+    { if = 'test %{app-bundle-id} = com.todesktop.230313mzl4w4u92 || test %{app-bundle-id} = ai.elementlabs.lmstudio', run = 'move-node-to-workspace 3' },
     { if = 'test %{app-bundle-id} = com.tinyspeck.slackmacgap || test %{app-bundle-id} = us.zoom.xos', run = 'move-node-to-workspace 4' },
     { if = 'test %{app-bundle-id} = net.whatsapp.WhatsApp || test %{app-bundle-id} = com.apple.MobileSMS || test %{app-bundle-id} = org.whispersystems.signal-desktop', run = 'move-node-to-workspace 5' },
     { if = 'test %{app-bundle-id} = com.spotify.client', run = 'move-node-to-workspace 6' },
     { if = 'test %{app-bundle-id} = com.apple.mail || test %{app-bundle-id} = com.apple.iCal || test %{app-bundle-id} = com.apple.reminders', run = 'move-node-to-workspace 7' },
     { if = 'test %{app-bundle-id} = com.apple.Notes || test %{app-bundle-id} = md.obsidian', run = 'move-node-to-workspace 8' },
-    { if = 'test %{app-bundle-id} = com.1password.1password', run = 'move-node-to-workspace 9' },
-    { if = 'test %{app-bundle-id} = com.canva.affinity || test %{app-bundle-id} = com.bambulab.bambu-studio || test %{app-bundle-id} = com.fujifilm.denji.X-RAW-STUDIO || test %{app-bundle-id} = com.dygmalab.bazecor', run = 'move-node-to-workspace 10' },
+    { if = 'test %{app-bundle-id} = com.bambulab.bambu-studio || test %{app-bundle-id} = com.fujifilm.denji.X-RAW-STUDIO || test %{app-bundle-id} = com.dygmalab.bazecor', run = 'move-node-to-workspace 10' },
 ]
 
 [key-mapping]
@@ -84,37 +113,43 @@ inner.horizontal = 5
 inner.vertical = 5
 outer.left = 5
 outer.bottom = 5
-# Built-in still reserves the notch (~32) with the menu bar set to Always.
-# SketchyBar is 40, so only the 8px overflow + the same 5px as the other
-# edges. Externals have no reserved strip, so they need the full 40.
+# SketchyBar is 40 and is not a reserved strip, so outer.top is bar + the
+# same 5px as the other edges. Built-in still reserves the notch (~32)
+# with the menu bar set to Always, so only the 8px overflow + 5px.
+# Measured on the Dells: window y=40 flush with the bar, sides 5px.
 # https://nikitabobko.github.io/AeroSpace/guide#gaps
-outer.top = [{ monitor."built-in" = 11 }, 40]
+outer.top = [{ monitor."built-in" = 13 }, 45]
 outer.right = 5
 
 [mode.main.binding]
     # https://nikitabobko.github.io/AeroSpace/goodies#disable-hide-app
     cmd-h = []
-    cmd-alt-h = []
+    # cmd-alt-h left unbound so Rex can use it for split focus.
 
-    # https://nikitabobko.github.io/AeroSpace/goodies#open-a-new-window-with-applescript
-    alt-enter = '''exec-and-forget osascript -e '
-tell application "Ghostty"
-    new window
-end tell'
-'''
+    # Focus an existing Rex Beta window; launch only if none exist.
+    alt-enter = 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/rex-window.sh'
 
     # i3 wraps focus. hjkl instead of i3's jkl;
-    alt-h = 'focus --boundaries-action wrap-around-the-workspace left'
+    # Fullscreen: focusing another tile exits fullscreen (#422) back to
+    # tiles. Left/right instead accordion the workspace (large focused
+    # window, accordion-padding peek) then move.
+    # https://nikitabobko.github.io/AeroSpace/commands#focus
+    # https://nikitabobko.github.io/AeroSpace/commands#layout
+    alt-h = 'focus --fail-if-fullscreen --boundaries-action wrap-around-the-workspace left || (layout --root accordion && focus --boundaries-action wrap-around-the-workspace left)'
     alt-j = 'focus --boundaries-action wrap-around-the-workspace down'
     alt-k = 'focus --boundaries-action wrap-around-the-workspace up'
-    alt-l = 'focus --boundaries-action wrap-around-the-workspace right'
+    alt-l = 'focus --fail-if-fullscreen --boundaries-action wrap-around-the-workspace right || (layout --root accordion && focus --boundaries-action wrap-around-the-workspace right)'
 
     alt-shift-h = 'move left'
     alt-shift-j = 'move down'
     alt-shift-k = 'move up'
     alt-shift-l = 'move right'
 
-    alt-f = ['fullscreen', 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/fullscreen-indicator.sh']
+    alt-f = [
+        'fullscreen',
+        'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/fullscreen-indicator.sh',
+        'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/raise-fullscreen.sh >/dev/null 2>&1 &',
+    ]
 
     alt-s = 'layout v_accordion'
     alt-w = 'layout h_accordion'
@@ -163,6 +198,9 @@ end tell'
     alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
 
     alt-shift-c = 'reload-config'
+    # Capture a visible tiling gap NOW. Verdict is a macOS notification;
+    # snapshots in ~/.cache/aerospace/. https://github.com/nikitabobko/AeroSpace/issues/1615
+    alt-shift-d = 'exec-and-forget /Users/michael.shustin/dotfiles/config/aerospace/diagnose-gap.sh --notify >/dev/null 2>&1 &'
     alt-r = 'mode resize'
     alt-shift-semicolon = 'mode service'
 
@@ -191,7 +229,6 @@ end tell'
 
     alt-shift-a = []
     alt-shift-b = []
-    alt-shift-d = []
     alt-shift-e = []
     alt-shift-f = []
     alt-shift-g = []

@@ -18,28 +18,6 @@ local space_brackets = {}
 local space_paddings = {}
 local is_fullscreen = false
 
-local main_sb, sec_sb = 1, 1
-do
-  local handle = io.popen(AERO .. " list-monitors --format '%{monitor-id} %{monitor-appkit-nsscreen-screens-id} %{monitor-is-main}' 2>/dev/null")
-  if handle then
-    for line in handle:read("*a"):gmatch("[^\n]+") do
-      local nss, is_main = line:match("%S+%s+(%S+)%s+(%S+)")
-      if is_main == "true" then
-        main_sb = tonumber(nss) or 1
-      elseif nss then
-        sec_sb = tonumber(nss) or main_sb
-      end
-    end
-    handle:close()
-  end
-  if not sec_sb then sec_sb = main_sb end
-end
-
-local function display_for(sid)
-  if sid <= 5 then return main_sb end
-  return sec_sb
-end
-
 local function trim(s)
   return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
 end
@@ -61,39 +39,99 @@ local function update_apps(sid)
       icon_line = " —"
     end
     sbar.animate("tanh", 10, function()
-      spaces[sid]:set({ label = icon_line })
+      -- string-only label= clobbers highlight; keep the on-screen chip white.
+      spaces[sid]:set({ label = { string = icon_line } })
     end)
   end)
 end
 
 local function apply(focused)
   focused = trim(focused)
-  sbar.exec(AERO .. " list-workspaces --monitor all --empty no", function(output)
+  -- Monitor id is NSScreen order, which is sketchybar's display index.
+  -- Resolved live: a startup snapshot leaves every chip on display 1 after
+  -- a second screen appears, so that bar draws no workspaces.
+  -- Occupied chips plus the workspace currently shown on each monitor.
+  -- Highlight follows --visible, not only --focused, so the unfocused
+  -- monitor's on-screen chip is not left grey.
+  sbar.exec(
+    AERO .. " list-workspaces --monitor all --empty no --format '%{workspace} %{monitor-appkit-nsscreen-screens-id}'"
+      .. " && echo VISIBLE && "
+      .. AERO .. " list-workspaces --monitor all --visible --format '%{workspace}'",
+    function(output)
     local occupied = {}
-    for ws in string.gmatch(output or "", "[^\n]+") do
-      occupied[trim(ws)] = true
-    end
-    if focused ~= "" then
-      occupied[focused] = true
-    end
-    local selected_border = is_fullscreen and colors.yellow or colors.grey
-    for i = 1, 10 do
-      local show = occupied[tostring(i)] == true
-      local selected = tostring(i) == focused
-      spaces[i]:set({
-        drawing = show,
-        icon = { highlight = selected },
-        label = { highlight = selected },
-        background = { border_color = selected and colors.black or colors.bg2 },
-      })
-      space_brackets[i]:set({
-        drawing = show,
-        background = { border_color = selected and selected_border or colors.bg2 },
-      })
-      space_paddings[i]:set({ drawing = show })
-      if show then
-        update_apps(i)
+    local display_of = {}
+    local visible = {}
+    local section = "occupied"
+    for raw in string.gmatch(tostring(output or ""), "[^\n]+") do
+      local line = trim(raw)
+      if line == "VISIBLE" then
+        section = "visible"
+      elseif section == "occupied" then
+        local ws, nss = line:match("^(%S+)%s+(%d+)$")
+        if ws then
+          occupied[ws] = true
+          display_of[ws] = tonumber(nss)
+        end
+      else
+        local ws = line:match("^(%d+)$")
+        if ws then
+          visible[ws] = true
+        end
       end
+    end
+
+    local function paint()
+      if focused ~= "" then
+        occupied[focused] = true
+        visible[focused] = true
+      end
+      local focused_border = is_fullscreen and colors.yellow or colors.grey
+      for i = 1, 10 do
+        local sid = tostring(i)
+        local show = occupied[sid] == true
+        local focused_ws = sid == focused
+        local on_screen = visible[sid] == true
+        local disp = display_of[sid]
+        local item_set = {
+          drawing = show,
+          icon = { highlight = focused_ws },
+          label = { highlight = on_screen },
+          background = { border_color = on_screen and colors.black or colors.bg2 },
+        }
+        local bracket_set = {
+          drawing = show,
+          background = {
+            border_color = focused_ws and focused_border
+              or (on_screen and colors.grey or colors.bg2),
+          },
+        }
+        local pad_set = { drawing = show }
+        if disp then
+          item_set.display = disp
+          bracket_set.display = disp
+          pad_set.display = disp
+        end
+        spaces[i]:set(item_set)
+        space_brackets[i]:set(bracket_set)
+        space_paddings[i]:set(pad_set)
+        if show then
+          update_apps(i)
+        end
+      end
+    end
+
+    if focused ~= "" and not display_of[focused] then
+      sbar.exec(AERO .. " list-workspaces --focused --format '%{workspace} %{monitor-appkit-nsscreen-screens-id}'", function(out)
+        local ws, nss = trim(tostring(out or "")):match("^(%S+)%s+(%d+)")
+        if ws and nss then
+          display_of[ws] = tonumber(nss)
+          occupied[ws] = true
+          visible[ws] = true
+        end
+        paint()
+      end)
+    else
+      paint()
     end
   end)
 end
@@ -110,7 +148,6 @@ end
 
 for i = 1, 10, 1 do
   local space = sbar.add("item", "space." .. i, {
-    display = display_for(i),
     icon = {
       font = { family = settings.font.numbers },
       string = i,
@@ -151,7 +188,6 @@ for i = 1, 10, 1 do
   space_brackets[i] = space_bracket
 
   space_paddings[i] = sbar.add("item", "space.padding." .. i, {
-    display = display_for(i),
     drawing = false,
     script = "",
     width = settings.group_paddings,
@@ -174,6 +210,15 @@ space_window_observer:subscribe({
   "front_app_switched",
 }, function(env)
   refresh(env.FOCUSED_WORKSPACE)
+end)
+
+-- Plug, unplug, and wake reassign workspaces after this event. The second
+-- pass waits for AeroSpace to finish moving 6-10 onto the new monitor.
+space_window_observer:subscribe({ "display_change", "system_woke" }, function(_)
+  refresh()
+  sbar.exec("sleep 0.5", function()
+    refresh()
+  end)
 end)
 
 space_window_observer:subscribe("aerospace_fullscreen_change", function(env)

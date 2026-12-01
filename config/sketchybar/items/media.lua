@@ -1,5 +1,6 @@
 local icons = require("icons")
 local colors = require("colors")
+local popup = require("popup")
 
 local whitelist = { ["Spotify"] = true,
                     ["Music"] = true    };
@@ -109,10 +110,13 @@ media_cover:subscribe("mouse.exited", function(env)
   animate_detail(false)
 end)
 
+local function hide_popup()
+  media_cover:set({ popup = { drawing = false }})
+end
+
 media_cover:subscribe("mouse.clicked", function(env)
+  popup.close_others("media")
   media_cover:set({ popup = { drawing = "toggle" }})
 end)
 
-media_title:subscribe("mouse.exited.global", function(env)
-  media_cover:set({ popup = { drawing = false }})
-end)
+popup.register("media", hide_popup, { media_cover, media_title })

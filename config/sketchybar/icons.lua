@@ -36,9 +36,11 @@ local icons = {
       download = "􀄩",
       connected = "􀙇",
       disconnected = "􀙈",
+      ethernet = "􀩺",
       router = "􁓤",
     },
     vpn = "􀒲",
+    globe = "􀆪",
     media = {
       back = "􀊊",
       forward = "􀊌",
@@ -82,9 +84,11 @@ local icons = {
       download = "",
       connected = "󰖩",
       disconnected = "󰖪",
+      ethernet = "󰈀",
       router = "Missing Icon"
     },
     vpn = "󰒃",
+    globe = "",
     media = {
       back = "",
       forward = "",

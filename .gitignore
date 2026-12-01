@@ -1,3 +1,6 @@
 Brewfile.lock.json
 config/tmux/plugins
 **/.DS_Store
+# Compiled helper binaries and app bundles (built by make on each machine)
+config/sketchybar/helpers/**/bin/
+__pycache__/

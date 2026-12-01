@@ -1,5 +1,6 @@
 alias vz="$EDITOR $HOME/.zshrc"
 alias vk="$EDITOR $HOME/.config/kitty/kitty.conf"
+alias vk="$EDITOR $HOME/.config/zsh/aliases.zsh"
 alias v=$EDITOR
 
 alias kvim="NVIM_APPNAME= kv -p nvim010"
@@ -78,3 +79,13 @@ if command -v lstr >/dev/null 2>&1; then
     alias lstr="lstr --icons"
     alias lll="lstr -L2"
 fi
+
+if command -v pbcopy >/dev/null 2>&1; then
+    alias pwdc="pwd | pbcopy"
+fi
+
+if command -v fd >/dev/null 2>&1; then
+    alias fd='fd -HI -E .git -E node_modules'
+fi
+
+alias lm='ll -m'
